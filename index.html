@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ludo Online</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<style>
+:root{--bg:#f6f4ef;--fg:#1d1d1f;--card:#fff;--line:#d8d4ca;--mut:#6b6b70;--acc:#2f6fed;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181c;--fg:#ececf0;--card:#23252b;--line:#3a3d46;--mut:#9a9aa3;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17181c;--fg:#ececf0;--card:#23252b;--line:#3a3d46;--mut:#9a9aa3;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:620px;margin:0 auto;padding:16px}
+h1{margin:4px 0 12px;font-size:28px}h2{font-size:17px;margin:14px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:9px 14px;border-radius:10px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.rule{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.rule:last-child{border:0}.mut{color:var(--mut);font-size:13px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.code{font:700 26px ui-monospace,Menlo,monospace;letter-spacing:4px}
+svg{width:100%;height:auto;display:block;border-radius:12px;background:var(--card)}
+.tk{transition:transform .25s}.tk.go{cursor:pointer}.tk.go circle:first-child{stroke:var(--acc);stroke-width:5;animation:pu .8s infinite alternate}
+@keyframes pu{to{stroke-opacity:.2}}
+.dieb{font-size:56px;line-height:1;padding:4px 14px;border-radius:16px}.dieb:disabled{opacity:.85}.dieb.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc);animation:pu2 .7s infinite alternate}@keyframes pu2{to{box-shadow:0 0 0 7px transparent}}.chip{font-size:32px;line-height:1;padding:3px 10px}.chip.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+
+.die{width:100%;aspect-ratio:1;background:#fff;border:2px solid #222;border-radius:22%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;box-sizing:border-box;box-shadow:0 3px 8px #0005}.die i{display:block;border-radius:50%;margin:10%}.die i.p{background:#222}
+#ov{position:absolute;inset:0;pointer-events:none}#ov>*{pointer-events:auto}
+.lb{position:absolute;transform:translate(-50%,-50%);font-size:clamp(10px,2.7vw,14px);font-weight:600;color:#fff;text-shadow:0 1px 3px #000c;white-space:nowrap;pointer-events:none!important}.lb.act{font-size:clamp(11px,3vw,15px)}
+#dice{position:absolute;width:9%;transform:translate(-50%,-50%);transition:left .9s ease-in-out,top .9s ease-in-out}
+.dbox{position:relative;width:100%;border-radius:22%}.dbox::after{content:"";position:absolute;inset:-14px}.dbox.on{cursor:pointer;animation:glow .7s infinite alternate}.dbox.rolling{animation:spin .55s linear}
+@keyframes glow{from{filter:drop-shadow(0 0 2px var(--acc));transform:scale(1)}to{filter:drop-shadow(0 0 10px var(--acc));transform:scale(1.12)}}
+@keyframes spin{to{transform:rotate(720deg) scale(1.1)}}
+.cap{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:clamp(9px,2.4vw,12px);font-weight:700;color:#fff;background:var(--acc);padding:1px 7px;border-radius:9px;white-space:nowrap}.cap:empty{display:none}
+#chips{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:3px;width:62%}
+.ck{padding:0;border:2px solid transparent;background:none;border-radius:8px;line-height:0}.ck.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.qt{opacity:0}.qt.turn{opacity:1;animation:qp 1s infinite alternate}@keyframes qp{from{stroke-opacity:.95}to{stroke-opacity:.2}}
+.tk{transition:transform .3s linear}.tk .in{transform:scale(var(--s,1));transition:transform .3s;transform-box:fill-box;transform-origin:center}.tk.mv .in{transform:scale(calc(var(--s,1)*1.3));filter:drop-shadow(0 4px 3px #0007)}
+.tk.go{cursor:pointer}.tk.go .in{animation:bob .6s infinite alternate}.tk.go circle:first-child{stroke:#fff}
+@keyframes bob{from{transform:scale(1)}to{transform:scale(1.22)}}
+.ring{fill:none;stroke:var(--acc);stroke-width:3;stroke-dasharray:5 4;opacity:.7}.ring.hot{stroke-width:5;fill:rgba(47,111,237,.3);opacity:1}
+.pt{animation:burst .65s ease-out forwards}@keyframes burst{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+#ban{position:absolute;inset:0;align-items:center;justify-content:center;background:#0007;border-radius:12px}.bc{background:var(--card);padding:18px 26px;border-radius:18px;text-align:center;animation:pop .4s}@keyframes pop{from{transform:scale(.6);opacity:0}}
+.cf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}.cf b{position:absolute;top:-20px;width:10px;height:14px;animation:fall linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style></head><body><div id="app"></div>
+<script>
+const COL=["#e53935","#43a047","#fdd835","#1e88e5"],CN=["Red","Green","Yellow","Blue"];
+const P="1,6 2,6 3,6 4,6 5,6 6,5 6,4 6,3 6,2 6,1 6,0 7,0 8,0 8,1 8,2 8,3 8,4 8,5 9,6 10,6 11,6 12,6 13,6 14,6 14,7 14,8 13,8 12,8 11,8 10,8 9,8 8,9 8,10 8,11 8,12 8,13 8,14 7,14 6,14 6,13 6,12 6,11 6,10 6,9 5,8 4,8 3,8 2,8 1,8 0,8 0,7 0,6".split(" ").map(s=>s.split(",").map(Number));
+const HC=[[1,2,3,4,5].map(x=>[x,7]),[1,2,3,4,5].map(y=>[7,y]),[13,12,11,10,9].map(x=>[x,7]),[13,12,11,10,9].map(y=>[7,y])];
+const ST=[0,13,26,39],SAFE=new Set([0,8,13,21,26,34,39,47]),Q=[[0,0],[9,0],[9,9],[0,9]];
+const DEF={teams:false,tokens:4,leave:"6",exact:true,extraSix:true,extraCap:true,extraHome:true,maxSixes:3,capture:true,safe:true,block:false,mustCap:false,tries3:true,auto:true,win:"first"};
+const RD=[
+["teams","Team mode (2 vs 2)","c",null,"Needs all 4 seats. Opposite seats are partners: Red + Yellow (Team A) vs Green + Blue (Team B). Partners never capture or block each other. A team wins when BOTH partners bring all tokens home. A finished player keeps moving their partner’s tokens on their own turns. Overrides the “Game ends when” rule."],
+["tokens","Tokens per player","s",[1,2,3,4],"How many tokens each player must bring home. Fewer tokens = a short, quick game. More tokens = a longer game with more choices."],
+["leave","Roll needed to leave base","s",[["6","6 only"],["1or6","1 or 6"],["any","Any roll"]],"The dice roll that lets a token out of base. “6 only” is the classic, slower start. “Any roll” makes the game much faster and removes the waiting."],
+["exact","Exact roll to reach home","c",null,"On: you must roll the exact number to land in the centre, so tokens often wait near home (slower, more tense). Off: a bigger roll still takes you home (faster)."],
+["extraSix","Extra turn on a 6","c",null,"Rolling a 6 lets you roll again. You keep every 6 you roll and can then choose which token uses each die (even roll 6, 6, 4 and spread them across tokens). Makes 6s very powerful and games swingy. Off: one roll per turn."],
+["extraCap","Extra turn on capture","c",null,"Capturing an opponent gives you another roll. Rewards aggressive play and lets you chain captures."],
+["extraHome","Extra turn on reaching home","c",null,"Bringing a token home gives you another roll. A small bonus that speeds up the endgame."],
+["maxSixes","Lose turn after N sixes in a row (0 = off)","s",[0,2,3,4],"If you roll this many 6s in a row, your turn is cancelled and the dice you rolled are lost. Stops endless lucky streaks. 0 turns the limit off."],
+["capture","Captures enabled","c",null,"On: landing on a lone opponent sends it back to base. Off: a peaceful race with no sending back, so it is mostly about luck and speed."],
+["safe","Safe squares (★) block captures","c",null,"On: starting squares and ★ squares cannot be captured on, giving tokens safe resting spots. Off: nowhere is safe, so the game is more brutal."],
+["block","Blockades (2 tokens on one square)","c",null,"On: two tokens of the same colour on one square cannot be passed or landed on by opponents. Adds defence and strategy, but can cause traffic jams. Off: tokens pass freely."],
+["mustCap","Must capture before entering home","c",null,"On: a player cannot enter their home column until one of their tokens has captured something. Forces aggressive play and makes games longer. Waived automatically if captures are off, no opponent token can be captured any more, or all your remaining tokens are in the last stretch of the track."],
+["tries3","3 tries to leave base","c",null,"If all your tokens are in base, you get up to 3 rolls to get out before your turn passes. Off: one miss and the turn passes (slower)."],
+["auto","Auto-move when only one choice","c",null,"On: if there is only one legal move it is played for you (faster). Off: you always tap the token yourself."],
+["win","Game ends when","s",[["first","First player finishes"],["all","Only one player is left"]],"“First player finishes” ends the game as soon as someone wins. “Only one player is left” keeps playing to rank everybody (ignored in team mode)."]];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid="p"+Math.random().toString(36).slice(2,10);
+let S=null,online=false,code="",botT=null,myName="Player",err="",ready=typeof Peer!="undefined";
+
+/* ---------- engine ---------- */
+function blocked(S,c,q){const idx=(ST[c]+q)%52;for(let k=0;k<4;k++){if(k==c||!S.tok[k]||(S.rules.teams&&k%2==c%2))continue;if(S.tok[k].filter(p=>p>=0&&p<=50&&(ST[k]+p)%52==idx).length>=2)return true}return false}
+function capPossible(S,c){if(!S.rules.capture)return false;if(S.tok[c].every(p=>p==56||p>=44))return false;for(let k=0;k<4;k++)if(k!=c&&S.tok[k]&&!(S.rules.teams&&k%2==c%2)&&S.tok[k].some(p=>p<=50))return true;return false}
+function legal(S,c,d){const R=S.rules,out=[];S.tok[c].forEach((p,i)=>{let t;
+ if(p<0){if(!(R.leave=="6"?d==6:R.leave=="1or6"?(d==6||d==1):true))return;t=0}
+ else{t=p+d;if(t>56){if(R.exact)return;t=56}if(R.mustCap&&!S.cap[c]&&t>50&&capPossible(S,c))return}
+ if(R.block)for(let q=p+1;q<=Math.min(t,50);q++)if(blocked(S,c,q))return;
+ out.push([i,t])});return out}
+function mover(S){const p=S.players[S.turn].c;if(S.rules.teams&&S.win.includes(p)&&!S.win.includes((p+2)%4))return(p+2)%4;return p}
+function nextTurn(S){S.sixes=0;S.tries=0;S.pool=[];S.canRoll=true;const n=S.players.length;let g=0;do{S.turn=(S.turn+1)%n}while(S.win.includes(S.players[S.turn].c)&&!(S.rules.teams&&!S.win.includes((S.players[S.turn].c+2)%4))&&g++<9)}
+function checkOver(S){const end=()=>{S.phase="over";S.pool=[];S.canRoll=false;return true};
+ if(S.rules.teams){for(const t of[0,1])if(S.win.includes(t)&&S.win.includes(t+2)){S.wt=t;return end()}return false}
+ const act=S.players.filter(p=>!S.win.includes(p.c));
+ if((S.rules.win=="first"&&S.win.length>0)||act.length<=1){act.forEach(p=>S.win.push(p.c));return end()}return false}
+function moves(S,c){const o=[];[...new Set(S.pool)].forEach(d=>legal(S,c,d).forEach(([i])=>o.push([d,i])));return o}
+function settle(S){if(S.phase!="play")return;const R=S.rules,c=mover(S);
+ if(S.tok[c].every(p=>p==56)){nextTurn(S);return}
+ if(S.canRoll)return;
+ if(!S.pool.length){nextTurn(S);return}
+ const all=moves(S,c);
+ if(!all.length){
+  if(R.tries3&&S.tok[c].every(p=>p<0)&&S.tries<2){S.tries++;S.pool=[];S.canRoll=true;S.msg=CN[c]+" could not leave base: roll again ("+S.tries+"/2 retries used).";return}
+  S.msg=(S.msg||"")+" No valid move.";nextTurn(S);return}
+ if(R.auto&&all.length==1)apply(S,c,all[0][1],all[0][0])}
+function apply(S,c,i,d){const k0=S.pool.indexOf(d),m=legal(S,c,d).find(x=>x[0]==i);if(k0<0||!m)return false;const t=m[1],R=S.rules;S.pool.splice(k0,1);S.tok[c][i]=t;let cap=false;
+ if(t<=50&&R.capture){const idx=(ST[c]+t)%52;if(!(R.safe&&SAFE.has(idx)))for(let k=0;k<4;k++)if(k!=c&&S.tok[k]&&!(R.teams&&k%2==c%2))S.tok[k].forEach((p,j)=>{if(p>=0&&p<=50&&(ST[k]+p)%52==idx){S.tok[k][j]=-1;cap=true}})}
+ if(cap)S.cap[c]=true;
+ S.msg=CN[c]+" moved"+(cap?" and captured a token!":t==56?" a token home!":".");
+ if((cap&&R.extraCap)||(t==56&&R.extraHome)){S.canRoll=true;S.msg+=" Roll again!"}
+ if(S.tok[c].every(p=>p==56)&&!S.win.includes(c)){S.win.push(c);S.msg=CN[c]+" has finished!"}
+ if(!checkOver(S))settle(S);return true}
+function doRoll(S){const R=S.rules,c=mover(S),d=1+Math.floor(Math.random()*6);S.last=d;S.rn=(S.rn||0)+1;S.canRoll=false;
+ if(d==6){S.sixes++;if(R.maxSixes>0&&S.sixes>=R.maxSixes){S.msg=CN[c]+" rolled "+S.sixes+" sixes in a row: turn lost.";nextTurn(S);return}}else S.sixes=0;
+ S.pool.push(d);S.msg=CN[c]+" rolled "+d+".";
+ if(d==6&&R.extraSix){S.canRoll=true;S.msg+=" Roll again, or move now."}
+ settle(S)}
+function botMove(S,c){let best=null,bs=-1e9;moves(S,c).forEach(([d,i])=>{const m=legal(S,c,d).find(x=>x[0]==i),t=m[1],p=S.tok[c][i];let s=t-p;if(t==56)s+=100;if(p<0)s+=30;
+ if(t<=50){const idx=(ST[c]+t)%52;if(SAFE.has(idx))s+=10;if(S.rules.capture&&!(S.rules.safe&&SAFE.has(idx)))for(let k=0;k<4;k++)if(k!=c&&S.tok[k]&&!(S.rules.teams&&k%2==c%2)&&S.tok[k].some(q=>q>=0&&q<=50&&(ST[k]+q)%52==idx))s+=60}
+ if(s>bs){bs=s;best=[d,i]}});return best}
+let sel=null;
+function effDie(){if(!S||S.phase!="play")return null;const pd=[...new Set(S.pool)],c=mover(S);return pd.includes(sel)?sel:(pd.find(d=>legal(S,c,d).length)||pd[0]||null)}
+function startGame(S){S.players=[];S.seats.forEach((s,c)=>{if(s.type=="human"||s.type=="bot")S.players.push({c,type:s.type,bot:s.type=="bot",uid:s.uid||null,name:s.type=="bot"?"Bot":s.name})});
+ S.tok=[null,null,null,null];S.players.forEach(p=>S.tok[p.c]=Array(S.rules.tokens).fill(-1));
+ Object.assign(S,{phase:"play",cap:[false,false,false,false],turn:0,pool:[],canRoll:true,last:null,rn:0,sixes:0,tries:0,win:[],wt:null,msg:"Game started!"})}
+
+/* ---------- networking (PeerJS, host-authoritative) ---------- */
+const PFX="ludo-room-";
+let peer=null,conns=[],hostConn=null;
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
+const isHost=()=>!online||S.host==uid;
+const canAct=()=>{const p=S.players[S.turn];return S.phase=="play"&&!p.bot&&(!online||p.uid==uid)};
+function bcast(){conns.forEach(c=>{if(c.open)c.send({t:"s",s:S})})}
+function commit(n){n.v=(n.v||0)+1;S=n;render();if(online){if(isHost())bcast();else if(hostConn&&hostConn.open)hostConn.send({t:"s",s:n})}}
+function newLobby(isOnline){const me={type:"human",name:myName,uid:isOnline?uid:null};
+ return{v:0,phase:"lobby",host:isOnline?uid:null,rules:clone(DEF),seats:isOnline?[me,{type:"open"},{type:"open"},{type:"open"}]:[me,{type:"bot"},{type:"bot"},{type:"bot"}]}}
+function create(){myName=val("nm")||"Player";if(!ready)return;err="";const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ code=Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join("");peer=new Peer(PFX+code);
+ peer.on("open",()=>{online=true;S=newLobby(true);S.v=1;conns=[];render()});
+ peer.on("connection",c=>{c.on("open",()=>{conns.push(c);c.send({t:"s",s:S})});
+  c.on("data",m=>{if(m&&m.t=="s"&&m.s&&m.s.v>S.v){S=m.s;bcast();render()}else c.send({t:"s",s:S})});
+  c.on("close",()=>{conns=conns.filter(x=>x!==c)})});
+ peer.on("error",e=>{if(e.type=="unavailable-id"){try{peer.destroy()}catch(x){}create();return}err="Network error: "+e.type;render()})}
+function join(){myName=val("nm")||"Player";code=val("cd").toUpperCase().trim();if(!code||!ready)return;err="";let got=false;peer=new Peer();
+ const fail=m=>{if(got)return;err=m;try{peer.destroy()}catch(e){}peer=null;online=false;S=null;render()};
+ const tm=setTimeout(()=>fail("Room not found or host unreachable."),12000);
+ peer.on("open",()=>{hostConn=peer.connect(PFX+code,{reliable:true});
+  hostConn.on("data",m=>{if(!m||m.t!="s")return;
+   if(!got){got=true;clearTimeout(tm);online=true;const n=m.s;
+    if(n.phase=="lobby"&&!n.seats.some(x=>x.uid==uid)){const i=n.seats.findIndex(x=>x.type=="open");if(i>=0){n.seats[i]={type:"human",name:myName,uid};n.v++;hostConn.send({t:"s",s:n})}}
+    S=n;render();return}
+   if(!S||m.s.v>=S.v){S=m.s;render()}});
+  hostConn.on("close",()=>{if(online){err="The host left the room.";leave(true)}})});
+ peer.on("error",e=>fail(e.type=="peer-unavailable"?"Room not found.":"Network error: "+e.type))}
+function local(){myName=val("nm")||"Player";online=false;S=newLobby(false);render()}
+function leave(keep){online=false;try{if(peer)peer.destroy()}catch(e){}peer=null;hostConn=null;conns=[];S=null;clearTimeout(botT);if(keep!==true)err="";render()}
+
+/* ---------- ui ---------- */
+function render(){const A=document.getElementById("app");
+ if(!S){A.innerHTML=`<h1>🎲 Ludo</h1><div class="card"><div class="row"><input id="nm" placeholder="Your name" value="${esc(myName=="Player"?"":myName)}" maxlength="16"></div>
+ <h2>Play online</h2><div class="row"><button class="p" id="bc" ${ready?"":"disabled"}>Create room</button></div>
+ <div class="row"><input id="cd" placeholder="Room code" maxlength="5" style="width:120px;text-transform:uppercase"><button id="bj" ${ready?"":"disabled"}>Join room</button></div>
+ <div class="mut">${ready?"Create a room, then send the code to your friends. They open this same page and tap Join room. Keep the host’s tab open during the game.":"Online play could not load (check your internet connection). Local play still works."}</div>
+ <h2>Play on this device</h2><div class="row"><button id="bl">Local game (pass &amp; play or vs bots)</button></div>
+ ${err?`<p style="color:#e53935">${esc(err)}</p>`:""}</div>`;
+  GK=null;const g=id=>document.getElementById(id);g("bl").onclick=local;g("bc").onclick=create;g("bj").onclick=join;return}
+ if(S.phase=="lobby"){GK=null;A.innerHTML=lobby();bind(A)}else{const k=gameKey();if(!A.querySelector("#bd")||k!==GK)buildGame(A,k);updateGame()}
+ botStep()}
+function lobby(){const h=isHost();let s=`<h1>🎲 Ludo</h1>`;
+ if(online)s+=`<div class="card"><div class="mut">Room code</div><div class="code">${esc(code)}</div><div class="mut">Share it. Others open this page and tap Join room.</div></div>`;
+ s+=`<div class="card"><h2 style="margin-top:0">Seats</h2>`;
+ S.seats.forEach((x,c)=>{const me=x.uid&&x.uid==uid;
+  s+=`<div class="rule"><span><span class="dot" style="background:${COL[c]}"></span>${CN[c]}${S.rules.teams?" · Team "+(c%2?"B":"A"):""}: <b>${x.type=="human"?esc(x.name)+(me?" (you)":""):x.type=="open"?"open":x.type}</b></span><span>`;
+  if(h)s+=`<select data-seat="${c}">${(online?["open","bot","closed"]:["human","bot","closed"]).map(t=>`<option ${x.type==t?"selected":""}>${t}</option>`).join("")}</select>`;
+  if(online&&x.type=="open"&&!S.seats.some(z=>z.uid==uid))s+=` <button data-sit="${c}">Sit</button>`;
+  if(online&&me&&!(h&&c==0))s+=` <button data-stand="${c}">Leave</button>`;
+  s+=`</span></div>`});
+ s+=`</div><div class="card"><h2 style="margin-top:0">Rules ${h?"":'<span class="mut">(host edits)</span>'}</h2>`;
+ RD.forEach(([k,l,t,o,d])=>{s+=`<div class="rule"><span><b>${l}</b><div class="mut">${d}</div></span>`;
+  if(t=="c")s+=`<input type="checkbox" data-r="${k}" ${S.rules[k]?"checked":""} ${h?"":"disabled"}>`;
+  else s+=`<select data-r="${k}" ${h?"":"disabled"}>${o.map(x=>{const v=Array.isArray(x)?x[0]:x,n=Array.isArray(x)?x[1]:x;return`<option value="${v}" ${S.rules[k]==v?"selected":""}>${n}</option>`}).join("")}</select>`;
+  s+=`</div>`});
+ const n=S.seats.filter(x=>x.type=="human"||x.type=="bot").length;
+ s+=`</div><div class="row">${h?`<button class="p" id="start" ${n<2||(S.rules.teams&&n<4)?"disabled":""}>Start game</button>${S.rules.teams&&n<4?`<span class="mut">Team mode needs all 4 seats filled.</span>`:""}`:`<span class="mut">Waiting for host to start…</span>`}<button id="leave">Leave</button></div>${err?`<p style="color:#e53935">${esc(err)}</p>`:""}`;return s}
+/* ---------- game view (animated board) ---------- */
+let dOwner=null,holdUntil=0,tmr=null,dir={};
+let GK=null,VR=0,disp={},anim={},lastRn=null,rolling=false,mute=false,actx=null,confettied=false;
+const $=id=>document.getElementById(id);
+const up=f=>{const n=clone(S);f(n);commit(n)};
+const rp=(x,y,r)=>{for(let k=0;k<r;k++){const t=x;x=600-y;y=t}return[x,y]};
+const rcell=(x,y,r)=>{for(let k=0;k<r;k++){const t=x;x=14-y;y=t}return[x,y]};
+const FACES=[[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const dieHTML=n=>`<div class="die">${[0,1,2,3,4,5,6,7,8].map(i=>`<i${(FACES[n-1]||[]).includes(i)?' class="p"':""}></i>`).join("")}</div>`;
+function snd(f,d,type,v){if(mute)return;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;d=d||.07;v=v||.04;o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(actx.destination);o.start();o.stop(t+d)}catch(e){}}
+function viewRot(){if(!online||!S.players)return 0;const me=S.players.find(p=>p.uid==uid);return me?(6-me.c)%4:0}
+function gameKey(){VR=viewRot();return[VR,S.rules.safe,S.rules.tokens,S.players.map(p=>p.c).join("")].join()}
+function posOf(c,i,p){if(p<0){const q=Q[c];return rp((q[0]+[2,4,2,4][i])*40,(q[1]+[2,2,4,4][i])*40,VR)}const q=p<=50?P[(ST[c]+p)%52]:p<=55?HC[c][p-51]:[7,7];return rp((q[0]+.5)*40,(q[1]+.5)*40,VR)}
+function layout(){const g={},L=[];S.players.forEach(p=>S.tok[p.c].forEach((_,i)=>{const d=disp[p.c+"_"+i],[x,y]=posOf(p.c,i,d),k=d<0?"b"+p.c+i:x+","+y;(g[k]=g[k]||[]).push(L.length);L.push([p.c,i,x,y,k])}));
+ L.forEach(([c,i,x,y,k],n)=>{const gp=g[k],j=gp.indexOf(n);let ox=0,oy=0,sc=1;if(gp.length>1){ox=((j%2)-.5)*16;oy=(Math.floor(j/2)-.5)*16;sc=.75}const e=$("t"+c+"_"+i);if(e){e.style.transform=`translate(${x+ox}px,${y+oy}px)`;e.firstChild.style.setProperty("--s",sc)}})}
+function burst(x,y,col,n,rad){const f=$("fx");if(!f)return;let h="";for(let k=0;k<n;k++){const a=k/n*6.283;h+=`<circle class="pt" cx="${x}" cy="${y}" r="5" fill="${col}" style="--dx:${Math.cos(a)*rad}px;--dy:${Math.sin(a)*rad}px"/>`}const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.innerHTML=h;f.appendChild(g);setTimeout(()=>g.remove(),750)}
+const animBusy=()=>rolling||Object.values(anim).some(Boolean);
+const uiBusy=()=>{if(!S||S.phase=="lobby"||!$("bd"))return false;return animBusy()||Date.now()<holdUntil||(S.phase=="play"&&dOwner!==S.players[S.turn].c)};
+function later(ms){clearTimeout(tmr);tmr=setTimeout(()=>{if(S&&S.phase!="lobby")updateGame()},ms)}
+function moveTok(c,i){const k=c+"_"+i;if(anim[k]||disp[k]===S.tok[c][i])return;const e=$("t"+c+"_"+i);
+ const fin=()=>{anim[k]=0;dir[k]=0;if(e)e.classList.remove("mv");holdUntil=Date.now()+700;later(750)};
+ const step=()=>{if(!S||!S.tok||!$("tk")||!S.tok[c]){anim[k]=0;dir[k]=0;return}
+  const tg=S.tok[c][i],d=disp[k];
+  if(d===tg){fin();return}
+  if(rolling||(Date.now()<holdUntil&&!dir[k])||(tg<d&&Object.keys(dir).some(q=>dir[q]))){anim[k]=setTimeout(step,150);return}
+  if(tg<d){const [x,y]=posOf(c,i,d);disp[k]=tg;layout();burst(x,y,COL[c],12,40);snd(220,.35,"sawtooth",.05);fin();return}
+  dir[k]=1;disp[k]=d<0?0:d+1;if(e){e.classList.add("mv");$("tk").appendChild(e)}layout();snd(d<0?700:520,.08,"triangle",.05);
+  if(disp[k]==56){const [x,y]=posOf(c,i,56);burst(x,y,"#ffd54f",14,44);snd(880,.3,"sine",.06)}
+  anim[k]=setTimeout(step,330)};
+ anim[k]=1;step()}
+function rollAnim(){rolling=true;const dc=$("dc");dc.classList.add("rolling");let t=0;
+ const iv=setInterval(()=>{dc.innerHTML=dieHTML(1+Math.floor(Math.random()*6));snd(300+Math.random()*300,.05,"square",.02);
+  if(++t>=12){clearInterval(iv);rolling=false;holdUntil=Date.now()+700;dc.classList.remove("rolling");dc.innerHTML=dieHTML(S.last||1);snd(660,.15);updateGame();later(750)}},100)}
+function confetti(){const w=document.createElement("div");w.className="cf";let h="";for(let k=0;k<70;k++)h+=`<b style="left:${Math.random()*100}%;background:${COL[k%4]};animation-delay:${Math.random()*.8}s;animation-duration:${2+Math.random()*1.5}s"></b>`;w.innerHTML=h;document.body.appendChild(w);setTimeout(()=>w.remove(),4500);[523,659,784,1047].forEach((f,n)=>setTimeout(()=>snd(f,.25,"sine",.06),n*140))}
+function hot(i){document.querySelectorAll(".ring").forEach(r=>r.classList.toggle("hot",r.id=="rg"+i))}
+function buildGame(A,key){GK=key;VR=viewRot();const r=VR;let h="";
+ Object.values(anim).forEach(t=>clearTimeout(t));anim={};disp={};
+ Q.forEach(([x,y],c)=>{const a=rcell(x,y,r),b=rcell(x+5,y+5,r),a2=rcell(x+1,y+1,r),b2=rcell(x+4,y+4,r),x0=Math.min(a[0],b[0])*40,y0=Math.min(a[1],b[1])*40;
+  h+=`<rect x="${x0}" y="${y0}" width="240" height="240" fill="${COL[c]}"/><rect x="${Math.min(a2[0],b2[0])*40}" y="${Math.min(a2[1],b2[1])*40}" width="160" height="160" rx="16" fill="var(--card)"/>`;
+  [[2,2],[4,2],[2,4],[4,4]].forEach(([u,v])=>{const [px,py]=rp((x+u)*40,(y+v)*40,r);h+=`<circle cx="${px}" cy="${py}" r="17" fill="${COL[c]}" opacity=".25"/>`});
+  h+=`<rect id="qt${c}" class="qt" x="${x0+3}" y="${y0+3}" width="234" height="234" rx="6" fill="none" stroke="#fff" stroke-width="5"/>`});
+ P.forEach(([x,y],i)=>{const [a,b]=rcell(x,y,r),si=ST.indexOf(i);h+=`<rect x="${a*40}" y="${b*40}" width="40" height="40" fill="${si>=0?COL[si]:"var(--card)"}" stroke="var(--line)"/>`;
+  if(S.rules.safe&&SAFE.has(i))h+=`<text x="${a*40+20}" y="${b*40+27}" font-size="20" text-anchor="middle" fill="${si>=0?"#fff":"var(--mut)"}">★</text>`});
+ HC.forEach((arr,c)=>arr.forEach(([x,y])=>{const [a,b]=rcell(x,y,r);h+=`<rect x="${a*40}" y="${b*40}" width="40" height="40" fill="${COL[c]}" opacity=".75" stroke="var(--line)"/>`}));
+ [["240,240 240,360 300,300",0],["240,240 360,240 300,300",1],["360,240 360,360 300,300",2],["240,360 360,360 300,300",3]].forEach(([pts,c])=>{h+=`<polygon points="${pts.split(" ").map(s=>{const [x,y]=s.split(",").map(Number);return rp(x,y,r).join(",")}).join(" ")}" fill="${COL[c]}"/>`});
+ h+=`<g id="rings"></g><g id="tk">`;
+ S.players.forEach(pl=>S.tok[pl.c].forEach((p,i)=>{disp[pl.c+"_"+i]=p;h+=`<g class="tk" id="t${pl.c}_${i}" data-i="${i}"><g class="in"><circle r="15" fill="${COL[pl.c]}" stroke="#222" stroke-width="3"/><circle r="5" fill="#fff" opacity=".7"/></g></g>`}));
+ h+=`</g><g id="fx"></g>`;
+ let ov="";S.players.forEach(p=>{const [cx,cy]=rp(Q[p.c][0]*40+120,Q[p.c][1]*40+120,r);ov+=`<div class="lb" id="lb${p.c}" style="left:${cx/6}%;top:${cy<300?3.4:96.6}%"></div>`});
+ ov+=`<div id="dice"><div id="cap" class="cap"></div><div id="dc" class="dbox"></div><div id="chips"></div></div><div id="ban" style="display:none"></div>`;
+ A.innerHTML=`<div class="row" style="justify-content:space-between"><b>🎲 Ludo${online?" · room "+esc(code):""}</b><span><button id="snd"></button> <button id="leave">Leave</button></span></div><div id="bd" style="position:relative"><svg id="sv" viewBox="0 0 600 600">${h}</svg><div id="ov">${ov}</div></div><div class="card" style="margin-top:10px"><div id="msg"></div><div class="mut" id="hint"></div></div>`;
+ lastRn=S.rn;rolling=false;confettied=false;dOwner=S.players[S.turn].c;holdUntil=0;dir={};layout();
+ $("leave").onclick=()=>leave();$("snd").onclick=()=>{mute=!mute;updateGame()};
+ $("dc").onclick=()=>{if(S.phase=="play"&&canAct()&&S.canRoll&&!uiBusy())up(n=>doRoll(n))};
+ $("chips").onclick=ev=>{const b=ev.target.closest("[data-d]");if(b){sel=+b.dataset.d;updateGame()}};
+ const svg=$("sv");svg.onclick=ev=>{const g=ev.target.closest(".tk.go"),d=effDie();if(g&&canAct()&&d&&!uiBusy()){const i=+g.dataset.i;hot(-1);up(n=>apply(n,mover(n),i,d))}};
+ svg.onpointerover=ev=>{const g=ev.target.closest(".tk.go");hot(g?g.dataset.i:-1)};svg.onpointerleave=()=>hot(-1)}
+function updateGame(){if(!$("bd"))return;const over=S.phase=="over",pl=S.players[S.turn],mine=!over&&canAct(),m=mover(S),ed=effDie();
+ if(S.rn!==lastRn){lastRn=S.rn;if(S.last)rollAnim()}
+ S.players.forEach(p=>S.tok[p.c].forEach((_,i)=>moveTok(p.c,i)));
+ const owner=S.phase=="play"?pl.c:dOwner;if(dOwner===null)dOwner=owner;
+ if(!over&&dOwner!==owner&&!animBusy()&&Date.now()>=holdUntil){dOwner=owner;holdUntil=Date.now()+1000;later(1050)}
+ const own=dOwner,ub=uiBusy();
+ $("snd").textContent=mute?"🔇":"🔊";
+ for(let c=0;c<4;c++){const q=$("qt"+c);if(q)q.classList.toggle("turn",!over&&c==own)}
+ S.players.forEach(p=>{const e=$("lb"+p.c);if(!e)return;e.innerHTML=`${!over&&p.c==own?"▶ ":""}${esc(p.name)}${p.type=="bot"?" 🤖":""}${online&&p.uid==uid?" (you)":""} · 🏠${S.tok[p.c].filter(x=>x==56).length}/${S.rules.tokens}`;e.classList.toggle("act",!over&&p.c==own)});
+ const dv=$("dice");dv.style.display=over&&!ub?"none":"";const [dx,dy]=rp(Q[own][0]*40+120,Q[own][1]*40+120,VR);dv.style.left=dx/6+"%";dv.style.top=dy/6+"%";
+ const can=mine&&S.canRoll&&!ub;$("dc").classList.toggle("on",can);$("cap").textContent=can?"Tap to roll":"";
+ if(!rolling)$("dc").innerHTML=dieHTML(S.last||0);
+ const pd=[...new Set(S.pool)];$("chips").innerHTML=mine&&!ub&&pd.length>1?pd.map(d=>`<button class="ck${d==ed?" sel":""}" data-d="${d}">${dieHTML(d)}</button>`).join(""):"";
+ const lg=mine&&!ub&&ed?legal(S,m,ed):[],go=new Set(lg.map(x=>x[0]));
+ S.players.forEach(p=>S.tok[p.c].forEach((_,i)=>{const e=$("t"+p.c+"_"+i);if(e)e.classList.toggle("go",p.c==m&&go.has(i))}));
+ $("rings").innerHTML=lg.map(([i,t])=>{const [x,y]=posOf(m,i,t);return`<circle class="ring" id="rg${i}" cx="${x}" cy="${y}" r="17"/>`}).join("");
+ $("msg").textContent=S.msg||"";
+ let hint="";if(!over){if(mine){if(S.canRoll&&!ub)hint=S.pool.length?"Tap the dice to roll again, or tap a glowing token to move.":"Tap the dice to roll.";else if(S.pool.length)hint="Tap a glowing token to move."+(pd.length>1?" Choose which die to use first.":"")}else hint="Waiting for "+(S.players.find(p=>p.c==own)||pl).name+"…"}
+ $("hint").textContent=hint;
+ const ban=$("ban");if(over&&!ub){const t=S.rules.teams?`Team ${CN[S.wt]} + ${CN[S.wt+2]} wins!`:(S.players.find(p=>p.c==S.win[0])||{}).name+" wins!";
+  ban.style.display="flex";ban.innerHTML=`<div class="bc"><div style="font-size:38px">🏆</div><b>${esc(t)}</b>${S.rules.teams?"":`<div class="mut">${S.win.map((c,i)=>`${i+1}. ${esc(S.players.find(p=>p.c==c).name)}`).join("<br>")}</div>`}<div class="row" style="justify-content:center">${isHost()?'<button class="p" id="again">Back to lobby</button>':'<span class="mut">Waiting for host…</span>'}<button id="leave2">Leave</button></div></div>`;
+  if($("again"))$("again").onclick=()=>up(n=>{n.phase="lobby"});$("leave2").onclick=()=>leave();
+  if(!confettied){confettied=true;confetti()}}else if(!over){ban.style.display="none";ban.innerHTML="";confettied=false}
+
+ if(ub)later(250)}
+function bind(A){const on=(id,f)=>{const e=A.querySelector("#"+id);if(e)e.onclick=f};
+ on("leave",()=>leave());on("start",()=>up(n=>startGame(n)));
+ A.querySelectorAll("[data-seat]").forEach(e=>e.onchange=()=>up(n=>{const c=+e.dataset.seat,t=e.value;n.seats[c]=t=="human"?{type:"human",name:myName,uid:null}:{type:t}}));
+ A.querySelectorAll("[data-sit]").forEach(e=>e.onclick=()=>up(n=>{n.seats[+e.dataset.sit]={type:"human",name:myName,uid}}));
+ A.querySelectorAll("[data-stand]").forEach(e=>e.onclick=()=>up(n=>{n.seats[+e.dataset.stand]={type:"open"}}));
+ A.querySelectorAll("[data-r]").forEach(e=>e.onchange=()=>up(n=>{const k=e.dataset.r;n.rules[k]=e.type=="checkbox"?e.checked:(isNaN(e.value)?e.value:+e.value)}))}
+function botStep(){clearTimeout(botT);if(!S||S.phase!="play")return;const p=S.players[S.turn];if(!p.bot||(online&&S.host!=uid))return;
+ const go=()=>{if(!S||S.phase!="play")return;if(uiBusy()){botT=setTimeout(go,300);return}const n=clone(S);if(n.canRoll)doRoll(n);else{const m=mover(n),b=botMove(n,m);if(b)apply(n,m,b[1],b[0]);else nextTurn(n)};commit(n)};
+ botT=setTimeout(go,900)}
+render();
+</script></body></html>
