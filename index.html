@@ -95,8 +95,8 @@ const RD=[
 ["win","Game ends when","s",[["first","First player finishes"],["all","Only one player is left"]],"“First player finishes” ends the game as soon as someone wins. “Only one player is left” keeps playing to rank everybody (ignored in team mode)."]];
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
-const uid="p"+Math.random().toString(36).slice(2,10);
-let S=null,online=false,code="",botT=null,myName="Player",err="",ready=typeof Peer!="undefined";
+const uid=(()=>{const r=()=>"p"+Math.random().toString(36).slice(2,10);try{let u=sessionStorage.getItem("ludoUid");if(!u){u=r();sessionStorage.setItem("ludoUid",u)}return u}catch(e){return r()}})();
+let S=null,online=false,code="",botT=null,myName=(()=>{try{return localStorage.getItem("ludoName")||"Player"}catch(e){return"Player"}})(),err="",ready=typeof Peer!="undefined";
 
 /* ---------- engine ---------- */
 function blocked(S,c,q){const idx=(ST[c]+q)%52;for(let k=0;k<4;k++){if(k==c||!S.tok[k]||(S.rules.teams&&k%2==c%2))continue;if(S.tok[k].filter(p=>p>=0&&p<=50&&(ST[k]+p)%52==idx).length>=2)return true}return false}
@@ -150,25 +150,47 @@ const val=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
 const isHost=()=>!online||S.host==uid;
 const canAct=()=>{const p=S.players[S.turn];return S.phase=="play"&&!p.bot&&(!online||p.uid==uid)};
 function bcast(){conns.forEach(c=>{if(c.open)c.send({t:"s",s:S})})}
+function act(a){if(!S)return;if(!online||isHost())runAct(a,uid);else if(hostConn&&hostConn.open)hostConn.send(Object.assign({t:"act",u:uid,v:S.v},a))}
+function autoApply(n,m){if(n.canRoll){doRoll(n);n.msg="⏱ Time up, rolled for you. "+n.msg;return}
+ const lt=n.lt?n.lt[m]:null;let pick=null;
+ for(const d of[...new Set(n.pool)]){if(lt!=null&&legal(n,m,d).some(x=>x[0]==lt)){pick=[d,lt];break}}
+ if(!pick)pick=botMove(n,m);
+ if(pick){apply(n,m,pick[1],pick[0]);n.msg="⏱ Time up, moved for you. "+n.msg}else nextTurn(n)}
+function runAct(a,u){if(!S)return;
+ if(S.phase=="lobby"){const c=a.c,x=S.seats[c];
+  if(a.k=="sit"&&x&&x.type=="open"&&!S.seats.some(z=>z.uid==u))up(n=>{n.seats[c]={type:"human",name:String(a.name||"Player").slice(0,16),uid:u}});
+  else if(a.k=="stand"&&x&&u&&x.uid==u)up(n=>{n.seats[c]={type:"open"}});return}
+ if(S.phase!="play")return;const pl=S.players[S.turn];if(pl.bot)return;
+ if(online&&pl.uid!=u&&!(a.k=="auto"&&u==S.host))return;
+ const n=clone(S),m=mover(n);
+ if(a.k=="roll"){if(!n.canRoll)return;doRoll(n)}
+ else if(a.k=="move"){if(!apply(n,m,a.i,a.d))return}
+ else if(a.k=="auto"){autoApply(n,m)}
+ else return;
+ commit(n)}
 function commit(n){n.v=(n.v||0)+1;S=n;render();if(online){if(isHost())bcast();else if(hostConn&&hostConn.open)hostConn.send({t:"s",s:n})}}
+function loadRules(){try{const r=JSON.parse(localStorage.getItem("ludoRules")||"{}"),o={};for(const k in DEF)if(typeof r[k]==typeof DEF[k])o[k]=r[k];return o}catch(e){return{}}}
+function saveRules(r){try{localStorage.setItem("ludoRules",JSON.stringify(r))}catch(e){}}
+function saveName(){try{localStorage.setItem("ludoName",myName)}catch(e){}}
 function newLobby(isOnline){const me={type:"human",name:myName,uid:isOnline?uid:null};
- return{v:0,phase:"lobby",host:isOnline?uid:null,rules:clone(DEF),seats:isOnline?[me,{type:"open"},{type:"open"},{type:"open"}]:[me,{type:"bot"},{type:"bot"},{type:"bot"}]}}
-function create(){myName=val("nm")||"Player";if(!ready)return;err="";const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ return{v:0,phase:"lobby",host:isOnline?uid:null,rules:Object.assign(clone(DEF),loadRules()),seats:isOnline?[me,{type:"open"},{type:"open"},{type:"open"}]:[me,{type:"bot"},{type:"bot"},{type:"bot"}]}}
+function create(){myName=val("nm")||"Player";saveName();if(!ready)return;err="";const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  code=Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join("");peer=new Peer(PFX+code);
  peer.on("open",()=>{online=true;S=newLobby(true);S.v=1;conns=[];render()});
  peer.on("connection",c=>{c.on("open",()=>{conns.push(c);c.send({t:"s",s:S});sendPeers()});
-  c.on("data",m=>{if(!m)return;if(m.t=="chat"){relay(m);return}if(m.t=="s"&&m.s&&m.s.v>S.v){S=m.s;bcast();render()}else if(m.t=="s")c.send({t:"s",s:S})});
+  c.on("data",m=>{if(!m)return;if(m.t=="chat"){relay(m);return}if(m.t=="act"){if(m.v===S.v)runAct(m,m.u);else c.send({t:"s",s:S});return}});
   c.on("close",()=>{conns=conns.filter(x=>x!==c);sendPeers()})});
  voiceHooks();
  peer.on("error",e=>{if(e.type=="unavailable-id"){try{peer.destroy()}catch(x){}create();return}err="Network error: "+e.type;render()})}
-function join(){myName=val("nm")||"Player";code=val("cd").toUpperCase().trim();if(!code||!ready)return;err="";let got=false;peer=new Peer();
- const fail=m=>{if(got)return;err=m;try{peer.destroy()}catch(e){}peer=null;online=false;S=null;render()};
+function join(){myName=val("nm")||"Player";saveName();code=val("cd").toUpperCase().trim();if(!code||!ready)return;err="";let got=false;peer=new Peer();
+ const fail=m=>{if(got)return;try{sessionStorage.removeItem("ludoRoom")}catch(e){}err=m;try{peer.destroy()}catch(e){}peer=null;online=false;S=null;render()};
  const tm=setTimeout(()=>fail("Room not found or host unreachable."),12000);
  voiceHooks();
  peer.on("open",()=>{hostConn=peer.connect(PFX+code,{reliable:true});
   hostConn.on("data",m=>{if(m&&m.t=="chat"){addChat(m);return}if(m&&m.t=="peers"){peerList=m.l;Object.keys(sent).forEach(i=>{if(!peerList.includes(i))delete sent[i]});callAll();return}if(!m||m.t!="s")return;
    if(!got){got=true;clearTimeout(tm);online=true;const n=m.s;
-    if(n.phase=="lobby"&&!n.seats.some(x=>x.uid==uid)){const i=n.seats.findIndex(x=>x.type=="open");if(i>=0){n.seats[i]={type:"human",name:myName,uid};n.v++;hostConn.send({t:"s",s:n})}}
+    if(n.phase=="lobby"&&!n.seats.some(x=>x.uid==uid)){const i=n.seats.findIndex(x=>x.type=="open");if(i>=0)hostConn.send({t:"act",k:"sit",c:i,name:myName,u:uid,v:n.v})}
+    try{sessionStorage.setItem("ludoRoom",code)}catch(e){}
     S=n;render();return}
    if(!S||m.s.v>=S.v){S=m.s;render()}});
   hostConn.on("close",()=>{if(online){err="The host left the room.";leave(true)}})});
@@ -199,18 +221,19 @@ async function toggleVoice(){if(myStream){stopVoice(true);chatUI();return}
  try{myStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){addChat({n:"System",m:"Microphone is blocked or unavailable.",c:"#888",r:0});return}
  callAll();chatUI()}
 function stopVoice(keepList){Object.values(calls).forEach(c=>{try{c.close()}catch(e){}});calls={};sent={};Object.values(auds).forEach(a=>{a.srcObject=null});auds={};if(myStream){myStream.getTracks().forEach(t=>t.stop());myStream=null}if(!keepList)peerList=[]}
-function local(){myName=val("nm")||"Player";online=false;S=newLobby(false);render()}
-function leave(keep){stopVoice();chatLog=[];unread=0;chatOpen=false;online=false;try{if(peer)peer.destroy()}catch(e){}peer=null;hostConn=null;conns=[];S=null;clearTimeout(botT);if(keep!==true)err="";render()}
+function local(){myName=val("nm")||"Player";saveName();online=false;S=newLobby(false);render()}
+function leave(keep){if(keep!==true)try{sessionStorage.removeItem("ludoRoom")}catch(e){}stopVoice();chatLog=[];unread=0;chatOpen=false;online=false;try{if(peer)peer.destroy()}catch(e){}peer=null;hostConn=null;conns=[];S=null;clearTimeout(botT);if(keep!==true)err="";render()}
 
 /* ---------- ui ---------- */
 function render(){const A=document.getElementById("app");
  if(!S){A.innerHTML=`<h1>🎲 Ludo</h1><div class="card"><div class="row"><input id="nm" placeholder="Your name" value="${esc(myName=="Player"?"":myName)}" maxlength="16"></div>
  <h2>Play online</h2><div class="row"><button class="p" id="bc" ${ready?"":"disabled"}>Create room</button></div>
  <div class="row"><input id="cd" placeholder="Room code" maxlength="5" style="width:120px;text-transform:uppercase"><button id="bj" ${ready?"":"disabled"}>Join room</button></div>
+ ${(()=>{let r=null;try{r=sessionStorage.getItem("ludoRoom")}catch(e){}return r&&ready?`<div class="row"><button id="br" data-c="${esc(r)}">Rejoin room ${esc(r)}</button></div>`:""})()}
  <div class="mut">${ready?"Create a room, then send the code to your friends. They open this same page and tap Join room. Keep the host’s tab open during the game.":"Online play could not load (check your internet connection). Local play still works."}</div>
  <h2>Play on this device</h2><div class="row"><button id="bl">Local game (pass &amp; play or vs bots)</button></div>
  ${err?`<p style="color:#e53935">${esc(err)}</p>`:""}</div>`;
-  GK=null;chatUI();const g=id=>document.getElementById(id);g("bl").onclick=local;g("bc").onclick=create;g("bj").onclick=join;return}
+  GK=null;chatUI();const g=id=>document.getElementById(id);g("bl").onclick=local;g("bc").onclick=create;g("bj").onclick=join;if(g("br"))g("br").onclick=()=>{g("cd").value=g("br").dataset.c;join()};return}
  if(S.phase=="lobby"){GK=null;A.innerHTML=lobby();bind(A)}else{const k=gameKey();if(!A.querySelector("#bd")||k!==GK)buildGame(A,k);updateGame()}
  botStep();chatUI()}
 function lobby(){const h=isHost();let s=`<h1>🎲 Ludo</h1>`;
@@ -266,14 +289,11 @@ function confetti(){const w=document.createElement("div");w.className="cf";let h
 function hot(i){document.querySelectorAll(".ring").forEach(r=>r.classList.toggle("hot",r.id=="rg"+i))}
 const LT=["#ff9e9a","#a5d6a7","#fff59d","#90caf9"],DK=["#9f1a17","#1b5e20","#d89b00","#0d47a1"];
 let tKey="",tDl=0,tick=null;
-function autoAct(){if(!S||S.phase!="play"||uiBusy())return;const n=clone(S),m=mover(n);
- if(n.canRoll){doRoll(n);n.msg="⏱ Time up, rolled for you. "+n.msg}
- else{const lt=n.lt?n.lt[m]:null;let pick=null;
-  for(const d of[...new Set(n.pool)]){if(lt!=null&&legal(n,m,d).some(x=>x[0]==lt)){pick=[d,lt];break}}
-  if(!pick)pick=botMove(n,m);
-  if(pick){apply(n,m,pick[1],pick[0]);n.msg="⏱ Time up, moved for you. "+n.msg}else nextTurn(n)}
- commit(n)}
+function autoAct(){if(!S||S.phase!="play"||uiBusy())return;act({k:"auto"})}
+let busySince=0;
+function resetUI(){rolling=false;Object.keys(anim).forEach(k=>{clearTimeout(anim[k]);anim[k]=0;dir[k]=0});S.players.forEach(p=>S.tok[p.c].forEach((v,i)=>disp[p.c+"_"+i]=v));layout();holdUntil=0;dOwner=S.players[S.turn].c;busySince=0;document.querySelectorAll(".tk.mv").forEach(e=>e.classList.remove("mv"));const dc=$("dc");if(dc){dc.classList.remove("rolling");dc.innerHTML=dieHTML(S.last||0)}updateGame()}
 function tickFn(){if(!$("bd")||!S||S.phase!="play"){clearInterval(tick);return}
+ if(uiBusy()){if(!busySince)busySince=Date.now();else if(Date.now()-busySince>12000)resetUI()}else busySince=0;
  const tm=$("tm"),T=S.rules.timer||0;if(!tm)return;
  if(!tDl||!T){tm.style.display="none";return}
  const rem=tDl-Date.now(),sec=Math.max(0,Math.ceil(rem/1000)),e=$("pc"+dOwner);
@@ -300,9 +320,9 @@ function buildGame(A,key){GK=key;VR=viewRot();const r=VR;let h="";
  A.innerHTML=`<div class="row" style="justify-content:space-between"><b>🎲 Ludo${online?" · room "+esc(code):""}</b><span><button id="snd"></button> <button id="leave">Leave</button></span></div><div id="arena"><div class="crow">${top.join("")}</div><div id="bd" style="position:relative"><svg id="sv" viewBox="-10 -10 620 620">${h}</svg><div id="ov"><div id="ban" style="display:none"></div></div></div><div class="crow">${bot.join("")}</div><div id="dice"><div id="dc" class="dbox"></div><span id="tm" class="tmb" style="display:none"></span></div></div><div class="card" style="margin-top:6px"><div id="msg"></div><div class="mut" id="hint"></div></div>`;
  lastRn=S.rn;rolling=false;confettied=false;dOwner=S.players[S.turn].c;holdUntil=0;layout();
  $("leave").onclick=()=>leave();$("snd").onclick=()=>{mute=!mute;updateGame()};
- $("dc").onclick=()=>{if(S.phase=="play"&&canAct()&&S.canRoll&&!uiBusy())up(n=>doRoll(n))};
+ $("dc").onclick=()=>{if(S.phase=="play"&&canAct()&&S.canRoll&&!uiBusy())act({k:"roll"})};
  $("arena").onclick=ev=>{const b=ev.target.closest("[data-d]");if(b){sel=+b.dataset.d;updateGame()}};
- const svg=$("sv");svg.onclick=ev=>{const g=ev.target.closest(".tk.go"),d=effDie();if(g&&canAct()&&d&&!uiBusy()){const i=+g.dataset.i;hot(-1);up(n=>apply(n,mover(n),i,d))}};
+ const svg=$("sv");svg.onclick=ev=>{const g=ev.target.closest(".tk.go"),d=effDie();if(g&&canAct()&&d&&!uiBusy()){const i=+g.dataset.i;hot(-1);act({k:"move",i,d})}};
  svg.onpointerover=ev=>{const g=ev.target.closest(".tk.go");hot(g?g.dataset.i:-1)};svg.onpointerleave=()=>hot(-1);
  clearInterval(tick);tick=setInterval(tickFn,250)}
 function updateGame(){if(!$("bd"))return;const over=S.phase=="over",pl=S.players[S.turn],mine=!over&&canAct(),m=mover(S),ed=effDie();
@@ -341,9 +361,9 @@ window.addEventListener("resize",()=>{if($("bd")&&S&&S.phase!="lobby")updateGame
 function bind(A){const on=(id,f)=>{const e=A.querySelector("#"+id);if(e)e.onclick=f};
  on("leave",()=>leave());on("start",()=>up(n=>startGame(n)));
  A.querySelectorAll("[data-seat]").forEach(e=>e.onchange=()=>up(n=>{const c=+e.dataset.seat,t=e.value;n.seats[c]=t=="human"?{type:"human",name:myName,uid:null}:{type:t}}));
- A.querySelectorAll("[data-sit]").forEach(e=>e.onclick=()=>up(n=>{n.seats[+e.dataset.sit]={type:"human",name:myName,uid}}));
- A.querySelectorAll("[data-stand]").forEach(e=>e.onclick=()=>up(n=>{n.seats[+e.dataset.stand]={type:"open"}}));
- A.querySelectorAll("[data-r]").forEach(e=>e.onchange=()=>up(n=>{const k=e.dataset.r;n.rules[k]=e.type=="checkbox"?e.checked:(isNaN(e.value)?e.value:+e.value)}))}
+ A.querySelectorAll("[data-sit]").forEach(e=>e.onclick=()=>act({k:"sit",c:+e.dataset.sit,name:myName}));
+ A.querySelectorAll("[data-stand]").forEach(e=>e.onclick=()=>act({k:"stand",c:+e.dataset.stand}));
+ A.querySelectorAll("[data-r]").forEach(e=>e.onchange=()=>{up(n=>{const k=e.dataset.r;n.rules[k]=e.type=="checkbox"?e.checked:(isNaN(e.value)?e.value:+e.value)});saveRules(S.rules)})}
 function botStep(){clearTimeout(botT);if(!S||S.phase!="play")return;const p=S.players[S.turn];if(!p.bot||(online&&S.host!=uid))return;
  const go=()=>{if(!S||S.phase!="play")return;if(uiBusy()){botT=setTimeout(go,300);return}const n=clone(S);if(n.canRoll)doRoll(n);else{const m=mover(n),b=botMove(n,m);if(b)apply(n,m,b[1],b[0]);else nextTurn(n)};commit(n)};
  botT=setTimeout(go,900)}
