@@ -69,6 +69,13 @@ button.p{background:linear-gradient(#ffd25a,#e5a400);border-color:#e5a400;color:
 #cl{height:170px;overflow:auto;font-size:13px;background:#0004;border-radius:8px;padding:6px;word-break:break-word}.eb{padding:3px 9px;font-size:18px}
 .fl{position:absolute;font-size:34px;transform:translate(-50%,0);animation:flt 1.8s ease-out forwards;pointer-events:none;z-index:6}@keyframes flt{to{transform:translate(-50%,-70px);opacity:0}}
 #app{padding-bottom:70px}
+#ban{position:fixed!important;inset:0;z-index:60;align-items:flex-start!important;justify-content:center;overflow:auto;padding:14px;border-radius:0!important;background:#000b!important}
+.rp{background:var(--card);border:1px solid var(--line);border-radius:18px;max-width:560px;width:100%;padding:16px;margin:auto;animation:pop .4s}.rp h3{margin:16px 0 6px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px}
+.rk{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.rk .mut{font-size:12px}
+.aws{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:420px){.aws{grid-template-columns:1fr}}
+.aw{display:flex;gap:10px;background:#0004;border-radius:12px;padding:8px 10px;align-items:center}.ai{font-size:26px}.at{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--acc);font-weight:700}
+.ov{overflow-x:auto}table.st{width:100%;border-collapse:collapse;font-size:12px}.st th,.st td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}.st td:first-child,.st th:first-child{text-align:left}
+.dr{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.dr>span:first-child{width:12px;font-weight:700}.dr .mut{width:70px;text-align:right}.bw{flex:1;background:#0004;border-radius:5px;height:10px}.bar{height:10px;border-radius:5px;background:linear-gradient(90deg,#ffd25a,#e5a400)}
 </style></head><body><div id="app"></div>
 <script>
 const COL=["#e53935","#43a047","#fdd835","#1e88e5"],CN=["Red","Green","Yellow","Blue"];
@@ -108,7 +115,7 @@ function legal(S,c,d){const R=S.rules,out=[];S.tok[c].forEach((p,i)=>{let t;if(p
  out.push([i,t])});return out}
 function mover(S){const p=S.players[S.turn].c;if(S.rules.teams&&S.win.includes(p)&&!S.win.includes((p+2)%4))return(p+2)%4;return p}
 function nextTurn(S){S.sixes=0;S.tries=0;S.pool=[];S.canRoll=true;const n=S.players.length;let g=0;do{S.turn=(S.turn+1)%n}while(S.win.includes(S.players[S.turn].c)&&!(S.rules.teams&&!S.win.includes((S.players[S.turn].c+2)%4))&&g++<9)}
-function checkOver(S){const end=()=>{S.phase="over";S.pool=[];S.canRoll=false;return true};
+function checkOver(S){const end=()=>{S.t1=Date.now();S.phase="over";S.pool=[];S.canRoll=false;return true};
  if(S.rules.teams){for(const t of[0,1])if(S.win.includes(t)&&S.win.includes(t+2)){S.wt=t;return end()}return false}
  const act=S.players.filter(p=>!S.win.includes(p.c));
  if((S.rules.win=="first"&&S.win.length>0)||act.length<=1){act.forEach(p=>S.win.push(p.c));return end()}return false}
@@ -122,15 +129,16 @@ function settle(S){if(S.phase!="play")return;const R=S.rules,c=mover(S);
   if(R.tries3&&S.tok[c].every(p=>p<0)&&S.tries<2){S.tries++;S.pool=[];S.canRoll=true;S.msg=CN[c]+" could not leave base: roll again ("+S.tries+"/2 retries used).";return}
   S.msg=(S.msg||"")+" No valid move.";nextTurn(S);return}
  if(R.auto&&all.length==1)apply(S,c,all[0][1],all[0][0])}
-function apply(S,c,i,d){const k0=S.pool.indexOf(d),m=legal(S,c,d).find(x=>x[0]==i);if(k0<0||!m)return false;const t=m[1],R=S.rules;S.pool.splice(k0,1);S.tok[c][i]=t;S.lt=S.lt||[null,null,null,null];S.lt[c]=i;let cap=false;
- if(t<=50&&R.capture){const idx=(ST[c]+t)%52;if(!(R.safe&&SAFE.has(idx)))for(let k=0;k<4;k++)if(k!=c&&S.tok[k]&&!(R.teams&&k%2==c%2))S.tok[k].forEach((p,j)=>{if(p>=0&&p<=50&&(ST[k]+p)%52==idx){S.tok[k][j]=-1;cap=true}})}
+function apply(S,c,i,d){const k0=S.pool.indexOf(d),m=legal(S,c,d).find(x=>x[0]==i);if(k0<0||!m)return false;const t=m[1],R=S.rules;const p0=S.tok[c][i];S.pool.splice(k0,1);S.tok[c][i]=t;if(S.st)S.st.mv[c]+=p0<0?1:t-p0;S.lt=S.lt||[null,null,null,null];S.lt[c]=i;let cap=false;
+ if(t<=50&&R.capture){const idx=(ST[c]+t)%52;if(!(R.safe&&SAFE.has(idx)))for(let k=0;k<4;k++)if(k!=c&&S.tok[k]&&!(R.teams&&k%2==c%2))S.tok[k].forEach((p,j)=>{if(p>=0&&p<=50&&(ST[k]+p)%52==idx){S.tok[k][j]=-1;cap=true;const T=S.st;if(T){T.cap[c]++;T.capd[k]++;T.vs[c][k]++;T.dest[c]+=p+1;if(!T.fb)T.fb={by:c,vic:k,at:T.rolls}}}})}
  if(cap)S.cap[c]=true;
  S.msg=CN[c]+" moved"+(cap?" and captured a token!":t==56?" a token home!":".");
  if((cap&&R.extraCap)||(t==56&&R.extraHome)){S.canRoll=true;S.msg+=" Roll again!"}
  if(S.tok[c].every(p=>p==56)&&!S.win.includes(c)){S.win.push(c);S.msg=CN[c]+" has finished!"}
  if(!checkOver(S))settle(S);return true}
 function doRoll(S){const R=S.rules,c=mover(S),d=1+Math.floor(Math.random()*6);S.last=d;S.rn=(S.rn||0)+1;S.canRoll=false;
- if(d==6){S.sixes++;if(R.maxSixes>0&&S.sixes>=R.maxSixes){S.msg=CN[c]+" rolled "+S.sixes+" sixes in a row: turn lost.";nextTurn(S);return}}else S.sixes=0;
+ {const o=S.players[S.turn].c,T=S.st;if(T){T.r[o]++;T.sum[o]+=d;T.dist[d-1]++;T.rolls++;if(d==6){T.six[o]++;T.run[o]++;T.best[o]=Math.max(T.best[o],T.run[o])}else T.run[o]=0}}
+ if(d==6){S.sixes++;if(R.maxSixes>0&&S.sixes>=R.maxSixes){S.msg=CN[c]+" rolled "+S.sixes+" sixes in a row: turn lost.";if(S.st)S.st.lost[S.players[S.turn].c]++;nextTurn(S);return}}else S.sixes=0;
  S.pool.push(d);S.msg=CN[c]+" rolled "+d+".";
  if(d==6&&R.extraSix){S.canRoll=true;S.msg+=" Roll again, or move now."}
  settle(S)}
@@ -139,9 +147,10 @@ function botMove(S,c){let best=null,bs=-1e9;moves(S,c).forEach(([d,i])=>{const m
  if(s>bs){bs=s;best=[d,i]}});return best}
 let sel=null;
 function effDie(){if(!S||S.phase!="play")return null;const pd=[...new Set(S.pool)],c=mover(S);return pd.includes(sel)?sel:(pd.find(d=>legal(S,c,d).length)||pd[0]||null)}
-function startGame(S){S.players=[];S.seats.forEach((s,c)=>{if(s.type=="human"||s.type=="bot")S.players.push({c,type:s.type,bot:s.type=="bot",uid:s.uid||null,name:s.type=="bot"?"Bot":s.name})});
+const newStats=()=>{const z=()=>[0,0,0,0];return{r:z(),six:z(),sum:z(),run:z(),best:z(),lost:z(),cap:z(),capd:z(),mv:z(),dest:z(),auto:z(),vs:[z(),z(),z(),z()],dist:[0,0,0,0,0,0],fb:null,rolls:0}};
+function startGame(S){S.players=[];S.seats.forEach((s,c)=>{if(s.type=="human"||s.type=="bot")S.players.push({c,type:s.type,bot:s.type=="bot",uid:s.uid||null,name:s.type=="bot"?"Bot "+CN[c]:s.name})});
  S.tok=[null,null,null,null];S.players.forEach(p=>S.tok[p.c]=Array(S.rules.tokens).fill(-1));
- Object.assign(S,{phase:"play",cap:[false,false,false,false],turn:0,pool:[],canRoll:true,last:null,rn:0,lt:[null,null,null,null],sixes:0,tries:0,win:[],wt:null,msg:"Game started!"})}
+ Object.assign(S,{phase:"play",cap:[false,false,false,false],turn:0,pool:[],canRoll:true,last:null,rn:0,lt:[null,null,null,null],sixes:0,tries:0,win:[],wt:null,st:newStats(),t0:Date.now(),t1:null,msg:"Game started!"})}
 
 /* ---------- networking (PeerJS, host-authoritative) ---------- */
 const PFX="ludo-room-";
@@ -151,7 +160,7 @@ const isHost=()=>!online||S.host==uid;
 const canAct=()=>{const p=S.players[S.turn];return S.phase=="play"&&!p.bot&&(!online||p.uid==uid)};
 function bcast(){conns.forEach(c=>{if(c.open)c.send({t:"s",s:S})})}
 function act(a){if(!S)return;if(!online||isHost())runAct(a,uid);else if(hostConn&&hostConn.open)hostConn.send(Object.assign({t:"act",u:uid,v:S.v},a))}
-function autoApply(n,m){if(n.canRoll){doRoll(n);n.msg="⏱ Time up, rolled for you. "+n.msg;return}
+function autoApply(n,m){if(n.st)n.st.auto[n.players[n.turn].c]++;if(n.canRoll){doRoll(n);n.msg="⏱ Time up, rolled for you. "+n.msg;return}
  const lt=n.lt?n.lt[m]:null;let pick=null;
  for(const d of[...new Set(n.pool)]){if(lt!=null&&legal(n,m,d).some(x=>x[0]==lt)){pick=[d,lt];break}}
  if(!pick)pick=botMove(n,m);
@@ -318,13 +327,51 @@ function buildGame(A,key){GK=key;VR=viewRot();const r=VR;let h="";
  h+=`</g><g id="fx"></g>`;
  const top=[],bot=[];S.players.forEach(p=>{const [cx,cy]=rp(Q[p.c][0]*40+120,Q[p.c][1]*40+120,r);(cy<300?top:bot).push(`<div class="pc" id="pc${p.c}" style="grid-column:${cx<300?1:2};grid-row:1;--cc:${COL[p.c]}"></div>`)});
  A.innerHTML=`<div class="row" style="justify-content:space-between"><b>🎲 Ludo${online?" · room "+esc(code):""}</b><span><button id="snd"></button> <button id="leave">Leave</button></span></div><div id="arena"><div class="crow">${top.join("")}</div><div id="bd" style="position:relative"><svg id="sv" viewBox="-10 -10 620 620">${h}</svg><div id="ov"><div id="ban" style="display:none"></div></div></div><div class="crow">${bot.join("")}</div><div id="dice"><div id="dc" class="dbox"></div><span id="tm" class="tmb" style="display:none"></span></div></div><div class="card" style="margin-top:6px"><div id="msg"></div><div class="mut" id="hint"></div></div>`;
- lastRn=S.rn;rolling=false;confettied=false;dOwner=S.players[S.turn].c;holdUntil=0;layout();
+ lastRn=S.rn;rolling=false;confettied=false;resHidden=false;dOwner=S.players[S.turn].c;holdUntil=0;layout();
  $("leave").onclick=()=>leave();$("snd").onclick=()=>{mute=!mute;updateGame()};
  $("dc").onclick=()=>{if(S.phase=="play"&&canAct()&&S.canRoll&&!uiBusy())act({k:"roll"})};
  $("arena").onclick=ev=>{const b=ev.target.closest("[data-d]");if(b){sel=+b.dataset.d;updateGame()}};
  const svg=$("sv");svg.onclick=ev=>{const g=ev.target.closest(".tk.go"),d=effDie();if(g&&canAct()&&d&&!uiBusy()){const i=+g.dataset.i;hot(-1);act({k:"move",i,d})}};
  svg.onpointerover=ev=>{const g=ev.target.closest(".tk.go");hot(g?g.dataset.i:-1)};svg.onpointerleave=()=>hot(-1);
  clearInterval(tick);tick=setInterval(tickFn,250)}
+let resHidden=false;
+function resultsHTML(){const T=S.st||newStats(),P=S.players,cs=P.map(p=>p.c),nm=c=>esc((P.find(p=>p.c==c)||{}).name||CN[c]),dot=c=>`<span class="dot" style="background:${COL[c]}"></span>`,plain=c=>(P.find(p=>p.c==c)||{}).name||CN[c];
+ const top=(arr,min)=>{const mx=Math.max(...cs.map(c=>arr[c]));const w=cs.filter(c=>arr[c]==mx);return mx>min&&w.length<cs.length?{v:mx,who:w}:null};
+ const aw=[],tx=[];
+ const A=(ic,t,tp,f)=>{if(!tp)return;aw.push(`<div class="aw"><div class="ai">${ic}</div><div><div class="at">${t}</div><div><b>${tp.who.map(c=>dot(c)+nm(c)).join(" &amp; ")}</b></div><div class="mut">${f(tp.v)}</div></div></div>`);tx.push(`${ic} ${t}: ${tp.who.map(plain).join(" & ")} (${f(tp.v)})`)};
+ A("🗡️","Top hunter",top(T.cap,0),v=>v+" capture"+(v>1?"s":""));
+ A("🎲","Six master",top(T.six,0),v=>v+" sixes rolled");
+ A("🔥","Hottest streak",top(T.best,1),v=>v+" sixes in a row");
+ const lk={};cs.forEach(c=>lk[c]=T.r[c]>=5?Math.round(T.sum[c]/T.r[c]*100):0);A("🍀","Luckiest roller",top(lk,0),v=>"average roll "+(v/100).toFixed(2));
+ A("🏃","Marathon runner",top(T.mv,0),v=>v+" squares moved");
+ A("🛡️","Punching bag",top(T.capd,0),v=>"captured "+v+" time"+(v>1?"s":""));
+ A("💥","Biggest wrecker",top(T.dest,0),v=>v+" squares of progress erased");
+ A("🚫","Too many sixes",top(T.lost,0),v=>"lost "+v+" turn"+(v>1?"s":"")+" to a six streak");
+ A("😴","Slowpoke",top(T.auto,0),v=>"timed out "+v+" time"+(v>1?"s":""));
+ let rv=null;cs.forEach(a=>cs.forEach(b=>{if(a!=b&&T.vs[a][b]>(rv?rv.v:0))rv={a,b,v:T.vs[a][b]}}));
+ if(rv){aw.push(`<div class="aw"><div class="ai">⚔️</div><div><div class="at">Biggest rivalry</div><div><b>${dot(rv.a)}${nm(rv.a)} → ${dot(rv.b)}${nm(rv.b)}</b></div><div class="mut">captured ${rv.v} time${rv.v>1?"s":""}</div></div></div>`);tx.push(`⚔️ Biggest rivalry: ${plain(rv.a)} captured ${plain(rv.b)} ${rv.v}x`)}
+ if(T.fb){aw.push(`<div class="aw"><div class="ai">🩸</div><div><div class="at">First blood</div><div><b>${dot(T.fb.by)}${nm(T.fb.by)} → ${dot(T.fb.vic)}${nm(T.fb.vic)}</b></div><div class="mut">on roll #${T.fb.at}</div></div></div>`);tx.push(`🩸 First blood: ${plain(T.fb.by)} captured ${plain(T.fb.vic)}`)}
+ const order=S.rules.teams?[S.wt,(S.wt+1)%2,S.wt+2,((S.wt+1)%2)+2].filter(c=>cs.includes(c)):S.win;
+ const medal=["🥇","🥈","🥉","4️⃣"];
+ const win=S.rules.teams?`Team ${CN[S.wt]} + ${CN[S.wt+2]} wins!`:plain(S.win[0])+" wins!";
+ const rank=order.map((c,i)=>`<div class="rk"><span>${S.rules.teams?(i<2?"🥇":"🥈"):medal[i]}</span><span>${dot(c)}<b>${nm(c)}</b></span><span class="mut">${S.tok[c].filter(x=>x==56).length}/${S.rules.tokens} home · ${T.cap[c]} captures</span></div>`).join("");
+ const hd=cs.map(c=>`<th>${dot(c)}</th>`).join("");
+ const tbl=`<table class="st"><tr><th></th><th>Rolls</th><th>6s</th><th>Avg</th><th>Caps</th><th>Caught</th><th>Steps</th><th>Home</th><th>⏱</th></tr>${cs.map(c=>`<tr><td>${dot(c)}${nm(c)}</td><td>${T.r[c]}</td><td>${T.six[c]}</td><td>${T.r[c]?(T.sum[c]/T.r[c]).toFixed(1):"-"}</td><td>${T.cap[c]}</td><td>${T.capd[c]}</td><td>${T.mv[c]}</td><td>${S.tok[c].filter(x=>x==56).length}</td><td>${T.auto[c]}</td></tr>`).join("")}</table>`;
+ const mx=Math.max(1,...cs.map(a=>Math.max(...cs.map(b=>T.vs[a][b]))));
+ const any=cs.some(a=>cs.some(b=>T.vs[a][b]>0));
+ const mat=any?`<table class="st mx"><tr><th class="mut">captor ↓ / victim →</th>${hd}</tr>${cs.map(a=>`<tr><td>${dot(a)}${nm(a)}</td>${cs.map(b=>a==b||(S.rules.teams&&a%2==b%2)?`<td class="mut">–</td>`:`<td style="background:rgba(255,194,51,${T.vs[a][b]/mx*.7})">${T.vs[a][b]||""}</td>`).join("")}</tr>`).join("")}</table>`:`<div class="mut">No captures this game.</div>`;
+ const tot=T.dist.reduce((x,y)=>x+y,0)||1,dm=Math.max(1,...T.dist);
+ const dist=T.dist.map((n,i)=>`<div class="dr"><span>${i+1}</span><div class="bw"><div class="bar" style="width:${n/dm*100}%"></div></div><span class="mut">${n} · ${Math.round(n/tot*100)}%</span></div>`).join("");
+ const dur=S.t1&&S.t0?Math.round((S.t1-S.t0)/1000):0,mm=Math.floor(dur/60),ss=String(dur%60).padStart(2,"0");
+ const sum=`${T.rolls} rolls · ${T.six.reduce((x,y)=>x+y,0)} sixes · ${T.cap.reduce((x,y)=>x+y,0)} captures · ${mm}:${ss}`;
+ S._tx=`🎲 Ludo result\n🏆 ${win}\n${tx.join("\n")}\n(${sum})`;
+ return `<div class="rp"><div style="text-align:center"><div style="font-size:42px">🏆</div><h2 style="margin:0">${esc(win)}</h2><div class="mut">${sum}</div></div>
+ <h3>Final standings</h3>${rank}<h3>Awards</h3><div class="aws">${aw.join("")||'<div class="mut">Not enough action for awards.</div>'}</div>
+ <h3>Player stats</h3><div class="ov">${tbl}</div><div class="mut" style="font-size:11px">Rolls · sixes · average roll · captures made · times captured · squares moved · tokens home · timeouts</div>
+ <h3>Who captured whom</h3><div class="ov">${mat}</div><h3>Dice luck (all players)</h3>${dist}
+ <div class="row" style="justify-content:center;margin-top:14px">${isHost()?'<button class="p" id="again">Back to lobby</button>':'<span class="mut">Waiting for host…</span>'}<button id="rview">View board</button><button id="rcopy">Copy result</button><button id="leave2">Leave</button></div></div>`}
+function bindResults(){const g=id=>$(id);if(g("again"))g("again").onclick=()=>up(n=>{n.phase="lobby"});g("leave2").onclick=()=>leave();
+ g("rview").onclick=()=>{resHidden=true;updateGame()};g("rcopy").onclick=()=>{const b=g("rcopy");const fb=()=>{try{const t=document.createElement("textarea");t.value=S._tx||"";document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();b.textContent="Copied!"}catch(e){b.textContent="Copy failed"}};try{navigator.clipboard.writeText(S._tx||"").then(()=>b.textContent="Copied!").catch(fb)}catch(e){fb()}}}
 function updateGame(){if(!$("bd"))return;const over=S.phase=="over",pl=S.players[S.turn],mine=!over&&canAct(),m=mover(S),ed=effDie();
  if(S.rn!==lastRn){lastRn=S.rn;if(S.last)rollAnim()}
  S.players.forEach(p=>S.tok[p.c].forEach((_,i)=>moveTok(p.c,i)));
@@ -352,10 +399,9 @@ function updateGame(){if(!$("bd"))return;const over=S.phase=="over",pl=S.players
  $("msg").textContent=S.msg||"";
  let hint="";if(!over){if(mine){if(S.canRoll&&!ub)hint=S.pool.length?"Tap the dice to roll again, or tap a glowing token to move.":"Tap the dice to roll.";else if(S.pool.length&&!ub)hint="Tap a glowing token to move."+(pd.length>1?" Choose which die to use first.":"")}else hint="Waiting for "+ownP.name+"…"}
  $("hint").textContent=hint;
- const ban=$("ban");if(over&&!ub){const t=S.rules.teams?`Team ${CN[S.wt]} + ${CN[S.wt+2]} wins!`:(S.players.find(p=>p.c==S.win[0])||{}).name+" wins!";
-  ban.style.display="flex";ban.innerHTML=`<div class="bc"><div style="font-size:38px">🏆</div><b>${esc(t)}</b>${S.rules.teams?"":`<div class="mut">${S.win.map((c,i)=>`${i+1}. ${esc(S.players.find(p=>p.c==c).name)}`).join("<br>")}</div>`}<div class="row" style="justify-content:center">${isHost()?'<button class="p" id="again">Back to lobby</button>':'<span class="mut">Waiting for host…</span>'}<button id="leave2">Leave</button></div></div>`;
-  if($("again"))$("again").onclick=()=>up(n=>{n.phase="lobby"});$("leave2").onclick=()=>leave();
-  if(!confettied){confettied=true;confetti()}}else if(!over){ban.style.display="none";ban.innerHTML="";confettied=false}
+ const ban=$("ban");if(over&&!ub&&!resHidden){ban.style.display="flex";if(ban.dataset.k!=String(S.v)){ban.dataset.k=S.v;ban.innerHTML=resultsHTML();bindResults()}if(!confettied){confettied=true;confetti()}}
+ else{ban.style.display="none";if(!over){ban.innerHTML="";delete ban.dataset.k;confettied=false;resHidden=false}}
+ if(over&&resHidden&&!ub){$("hint").innerHTML='<button class="p" id="rb">Show results</button>';$("rb").onclick=()=>{resHidden=false;updateGame()}}
  if(ub)later(250);tickFn()}
 window.addEventListener("resize",()=>{if($("bd")&&S&&S.phase!="lobby")updateGame()});
 function bind(A){const on=(id,f)=>{const e=A.querySelector("#"+id);if(e)e.onclick=f};
