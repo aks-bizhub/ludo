@@ -101,7 +101,7 @@ let S=null,online=false,code="",botT=null,myName=(()=>{try{return localStorage.g
 /* ---------- engine ---------- */
 function blocked(S,c,q){const idx=(ST[c]+q)%52;for(let k=0;k<4;k++){if(k==c||!S.tok[k]||(S.rules.teams&&k%2==c%2))continue;if(S.tok[k].filter(p=>p>=0&&p<=50&&(ST[k]+p)%52==idx).length>=2)return true}return false}
 function capPossible(S,c){if(!S.rules.capture)return false;if(S.tok[c].every(p=>p==56||p>=44))return false;for(let k=0;k<4;k++)if(k!=c&&S.tok[k]&&!(S.rules.teams&&k%2==c%2)&&S.tok[k].some(p=>p<=50))return true;return false}
-function legal(S,c,d){const R=S.rules,out=[];S.tok[c].forEach((p,i)=>{let t;
+function legal(S,c,d){const R=S.rules,out=[];S.tok[c].forEach((p,i)=>{let t;if(p>=56)return;
  if(p<0){if(!(R.leave=="6"?d==6:R.leave=="1or6"?(d==6||d==1):true))return;t=0}
  else{t=p+d;if(t>56){if(R.exact)return;t=56}if(R.mustCap&&!S.cap[c]&&t>50&&capPossible(S,c))return}
  if(R.block)for(let q=p+1;q<=Math.min(t,50);q++)if(blocked(S,c,q))return;
